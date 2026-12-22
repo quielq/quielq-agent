@@ -1,0 +1,85 @@
+# Which models the platform can use, what each provider may spend, and which backend each tool uses.
+#
+# A paid call runs only when its key is in .env and today's spend is under the provider's
+# daily cap. A cap of zero refuses every call. Caps are USD at list price, per day.
+
+# What every agent uses unless its YAML sets chat_model or you pick another one in the chat.
+default_model: anthropic:claude-haiku-5-5
+
+# The model picker, in order. The part before the first colon is the provider.
+# Every model needs a price below, or the platform refuses to start: a model without a price
+# would count as free and slip past the cap.
+models:
+  anthropic:claude-haiku-5-5: "Claude Haiku 5.5"
+  anthropic:claude-sonnet-5-6: "Claude Sonnet 5.6"
+  anthropic:claude-opus-5-6: "Claude Opus 5.6"
+  openrouter:anthropic/claude-haiku-5.5: "Claude Haiku 5.5 (OpenRouter)"
+  openrouter:anthropic/claude-sonnet-5.5: "Claude Sonnet 5.5 (OpenRouter)"
+  openrouter:openai/gpt-oss-120b: "GPT-OSS 120B"
+  openrouter:openai/gpt-oss-20b: "GPT-OSS 20B"
+  openrouter:qwen/qwen3.8-flash: "Qwen 3.8 Flash"
+  openrouter:deepseek/deepseek-v4.1-flash: "DeepSeek V4.1 Flash"
+  openrouter:google/gemini-3.1-flash-lite: "Gemini 3.1 Flash Lite"
+
+# Model calls in one turn before the agent stops and hands back to you.
+max_steps: 60
+
+# Tool backends. QA_TOOL_STAGES overrides them for one run, e.g. vision=anthropic
+tool_stages:
+  search: tavily       # tavily | ddgs | fake
+  weather: open_meteo  # open_meteo | fake
+  fetch: http          # http | fake
+  comms: bridge        # bridge | mock. Offered only when QA_PHONE_BRIDGE_URL is set
+  pages: github        # github | mock. Offered only when QA_PAGES_TOKEN and QA_PAGES_REPO are set
+  vision: "off"        # off | anthropic | fake. Reads scanned pages with Haiku, under its own cap
+
+providers:
+  anthropic:
+    env_key: ANTHROPIC_API_KEY
+    daily_cap_usd: 5.00
+    max_tokens: 32000
+    effort: medium      # low | medium | high | xhigh | max
+  openrouter:
+    env_key: OPENROUTER_API_KEY
+    daily_cap_usd: 5.00
+    max_tokens: 16000
+  anthropic_vision:
+    env_key: ANTHROPIC_API_KEY
+    daily_cap_usd: 1.00
+    model: claude-haiku-5-5
+    max_tokens: 2048
+  tavily:
+    env_key: TAVILY_API_KEY
+    daily_cap_usd: 5.00
+  # Free services. The small cap only keeps the call allowed; zero switches it off.
+  ddgs: {env_key: null, daily_cap_usd: 0.00}
+  open_meteo: {env_key: null, daily_cap_usd: 0.01}
+  phone_bridge: {env_key: QA_PHONE_BRIDGE_TOKEN, daily_cap_usd: 0.01}
+  github_pages: {env_key: QA_PAGES_TOKEN, daily_cap_usd: 0.01}
+
+# List prices, USD per token (1.0e-6 is $1 per million). Checked Dec 22, 2026.
+prices:
+  anthropic:
+    by_model:
+      claude-haiku-5-5:
+        {input_per_token: 1.0e-7, output_per_token: 5.0e-7, cache_write_per_token: 1.25e-7, cache_read_per_token: 1.0e-8,
+         long_prompt: {over_tokens: 100000, times: 5}}   # the rate is five times higher past 100K prompt tokens
+      claude-sonnet-5-6:
+        {input_per_token: 2.0e-6, output_per_token: 1.0e-5, cache_write_per_token: 2.5e-6, cache_read_per_token: 1.0e-7}
+      claude-opus-5-6:
+        {input_per_token: 4.0e-6, output_per_token: 2.0e-5, cache_write_per_token: 5.0e-6, cache_read_per_token: 2.0e-7}
+  # Used only when OpenRouter does not report the real cost with the reply.
+  openrouter:   # https://openrouter.ai/api/v1/models
+    by_model:
+      anthropic/claude-haiku-5.5: {input_per_token: 1.0e-7, output_per_token: 5.0e-7}
+      anthropic/claude-sonnet-5.5: {input_per_token: 2.0e-6, output_per_token: 1.0e-5}
+      openai/gpt-oss-120b: {input_per_token: 9.0e-8, output_per_token: 3.6e-7}
+      openai/gpt-oss-20b: {input_per_token: 3.0e-8, output_per_token: 1.3e-7}
+      qwen/qwen3.8-flash: {input_per_token: 1.5e-7, output_per_token: 4.7e-7}
+      deepseek/deepseek-v4.1-flash: {input_per_token: 1.3e-7, output_per_token: 5.9e-7}
+      google/gemini-3.1-flash-lite: {input_per_token: 2.5e-7, output_per_token: 1.5e-6}
+  tavily_per_search: 0.008
+  ddgs_per_search: 0.0
+  open_meteo_per_call: 0.0
+  phone_bridge_per_action: 0.0005    # notional, so the cap limits sends to 20 a day
+  github_pages_per_publish: 0.0005   # notional, so the cap limits publishes to 20 a day

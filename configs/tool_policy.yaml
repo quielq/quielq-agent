@@ -1,0 +1,48 @@
+# What an agent may do on its own, and what waits for your Approve button.
+# The code decides, never the model (src/quielq_agent/platform/policy.py).
+#
+# A tool with no entry follows its MCP hints:
+#   read only, or a write that destroys nothing    runs
+#   destructive, or hints missing                  asks
+#
+# Keys: permission (auto | ask | disabled), timeout_s, question, guard.
+# question: built from the call's real arguments, so the model cannot soften what you agree to.
+#   {command_words} is the command in plain words, from servers/command_policy.py.
+# guard: command (reads run, changes ask, dangerous ones are refused) or service (always asks,
+#   except a restart of a command you already approved in this chat).
+
+defaults:
+  timeout_s: 30.0
+
+# After this many dangerous commands in one chat something is steering the model, so these
+# tools stay locked until you start a new chat.
+containment:
+  after_critical: 3
+  tools: [bash, serve, write_file, edit_file, export_table, export_pdf, open_in_browser, open_served_page,
+          publish_site, open_published_site, send_message, call_contact]
+
+tools:
+  # Kept inside the workspace, and the old version is saved in .versions first.
+  write_file: {permission: auto}
+  edit_file: {permission: auto}
+  export_table: {permission: auto}
+  export_pdf: {permission: auto, timeout_s: 45.0}
+  index_documents: {timeout_s: 120.0}
+  send_file: {permission: disabled}   # a mock in the voice agent; files are already on this machine
+  cancel_timer: {permission: auto}    # nothing is lost that you cannot set again
+  delete_note: {question: "Delete this note?"}
+  bash: {guard: command, question: "This will {command_words}. Run it?"}
+  serve: {guard: service, question: "{action} the background service {name}?"}
+  open_in_browser: {question: "Open {path} in your browser?"}
+  open_served_page: {question: "Open the page from the service {name} in your browser?"}
+  publish_site: {timeout_s: 60.0, question: "Publish the folder {folder} on the public web as {site}? Anyone with the link can see it."}
+  open_published_site: {timeout_s: 30.0, question: "Open the published site {site} in your browser?"}
+  send_message: {question: "Send this message to {to}?"}
+  call_contact: {question: "Call {to}?"}
+  # The fleet's own tools (src/quielq_agent/tools). They read, or write only to the agent's memory folder.
+  web_search: {permission: auto}
+  web_fetch: {permission: auto}
+  local_search: {permission: auto}
+  github_repo: {permission: auto}
+  request_approval: {permission: auto}
+  create_docx: {permission: auto}

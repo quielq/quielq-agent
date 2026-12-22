@@ -1,0 +1,7 @@
+# The voice agent's ME4: answers from data/documents with citations, and the web for the rest.
+name: documents
+display_name: "Documents"
+description: Answers from your documents, with the page or sheet it came from.
+system_prompt_file: fleet/prompts/documents.md
+servers: [docs, knowledge, workspace]
+documents: ["."]   # everything under data/documents. Name folders to narrow it, such as [contracts]

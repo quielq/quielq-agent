@@ -8,3 +8,6 @@ __pycache__/
 
 # planning doc - not part of the shipped project
 02_agent_platform.md
+
+# chats, workspace, documents, notes and the spend ledger - personal, stays on this machine
+/data/
