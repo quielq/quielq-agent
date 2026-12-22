@@ -1,0 +1,6 @@
+# The voice agent's generalist, typed: every task server, on the default Claude model.
+name: via
+display_name: "VIA"
+description: Research, documents, files, code, websites, notes and timers.
+system_prompt_file: fleet/prompts/via.md
+servers: [workspace, docs, knowledge, notes, clock, comms]

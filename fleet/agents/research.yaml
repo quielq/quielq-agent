@@ -2,6 +2,7 @@
 name: research
 display_name: "Research"
 model: gpt-oss:120b
+description: Web search and your own research notes.
 system_prompt_file: fleet/prompts/research.md
 tools:
   allow: [web_search, local_search]

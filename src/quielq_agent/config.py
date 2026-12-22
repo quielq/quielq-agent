@@ -49,7 +49,17 @@ class ScheduleEntry(BaseModel):
 class AgentConfig(BaseModel):
     name: str
     display_name: str
-    model: str
+    description: str = ""
+    # The Ollama cloud model, used by quielq_agent.cli and the scheduler.
+    model: str | None = None
+    # The chat platform's model, as provider:model. Empty means default_model in configs/providers.yaml.
+    chat_model: str | None = None
+    # False keeps an agent out of the chat platform's picker.
+    chat: bool = True
+    # MCP task servers (src/quielq_agent/servers/tasks), chat platform only.
+    servers: list[str] = Field(default_factory=list)
+    # Folders under data/documents this agent may read. Empty means all of them and the workspace.
+    documents: list[str] = Field(default_factory=list)
     system_prompt_file: str
     tools: ToolsConfig = Field(default_factory=ToolsConfig)
     memory_dir: str | None = None

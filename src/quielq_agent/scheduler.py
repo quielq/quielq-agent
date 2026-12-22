@@ -114,6 +114,8 @@ def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
     try:
         config = load_agent_config(args.config)
+        if not config.model:
+            raise ConfigError(f"{config.name} runs in the chat platform: uv run quielq chat --agent {config.name}")
         registry = default_registry()
         registry.validate_allow(config.tools.allow)
     except (ConfigError, ValueError) as exc:

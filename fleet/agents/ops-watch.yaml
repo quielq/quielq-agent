@@ -8,6 +8,7 @@
 name: ops-watch
 display_name: "Ops Watch"
 model: gpt-oss:120b
+chat: false   # not in the chat platform's picker
 system_prompt_file: fleet/prompts/ops-watch.md
 tools:
   allow: [web_search, web_fetch, github_repo]

@@ -6,6 +6,7 @@
 name: writer
 display_name: "Writer"
 model: gpt-oss:120b
+description: Drafts and edits, saved as Word files.
 system_prompt_file: fleet/prompts/writer.md
 tools:
   allow: [local_search, create_docx]
