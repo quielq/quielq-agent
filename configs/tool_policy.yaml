@@ -9,7 +9,8 @@
 # question: built from the call's real arguments, so the model cannot soften what you agree to.
 #   {command_words} is the command in plain words, from servers/command_policy.py.
 # guard: command (reads run, changes ask, dangerous ones are refused) or service (always asks,
-#   except a restart of a command you already approved in this chat).
+#   except a restart of a command you already approved in this chat), or address (opens an address that
+#   you typed or a search returned, asks for any other, because the address itself can carry private text).
 
 defaults:
   timeout_s: 30.0
@@ -30,6 +31,8 @@ tools:
   index_documents: {timeout_s: 120.0}
   send_file: {permission: disabled}   # a mock in the voice agent; files are already on this machine
   cancel_timer: {permission: auto}    # nothing is lost that you cannot set again
+  fetch_content: {guard: address, question: "Open a page on {site}? This address did not come from you or a search, so check it for private text."}
+  web_fetch: {guard: address, question: "Open a page on {site}? This address did not come from you or a search, so check it for private text."}
   delete_note: {question: "Delete this note?"}
   bash: {guard: command, question: "This will {command_words}. Run it?"}
   serve: {guard: service, question: "{action} the background service {name}?"}
@@ -41,7 +44,6 @@ tools:
   call_contact: {question: "Call {to}?"}
   # The fleet's own tools (src/quielq_agent/tools). They read, or write only to the agent's memory folder.
   web_search: {permission: auto}
-  web_fetch: {permission: auto}
   local_search: {permission: auto}
   github_repo: {permission: auto}
   request_approval: {permission: auto}

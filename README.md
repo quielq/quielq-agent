@@ -40,7 +40,8 @@ the page.
 ## What it may do
 
 Reading and writing inside its own workspace runs by itself. Commands that change something, publishing, and
-messages wait for you to approve them. Dangerous commands are refused, and a chat locks after three of them. The rules
+messages wait for you to approve them. Web pages open by themselves only when you typed the address or a search
+found it; any other address asks first, because an address can carry private text out. Dangerous commands are refused, and a chat locks after three of them. The rules
 are in `configs/tool_policy.yaml` and are enforced in code, not by the prompt.
 
 ## Models and cost
