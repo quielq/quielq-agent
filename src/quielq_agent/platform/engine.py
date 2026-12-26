@@ -16,6 +16,7 @@ from zoneinfo import ZoneInfo
 
 from quielq_agent.config import AgentConfig
 from quielq_agent.cost_ledger import SpendRefused
+from quielq_agent.platform import addresses
 from quielq_agent.platform.models import ModelError, Models, Reply
 from quielq_agent.platform.policy import ChatPolicy
 from quielq_agent.platform.settings import ModelRef, Settings
@@ -185,7 +186,7 @@ class Session:
         tool = self._tools.tools.get(name)
         if tool is None:
             return ToolResult(f"there is no tool called {name}", failed=True)
-        decision = self.policy.decide(name, args, tool.hints)
+        decision = self.policy.decide(name, args, tool.hints, addresses.known(self.chat.messages))
         if decision.verdict == "refuse":
             return ToolResult(f"Blocked: {decision.reason}", failed=True)
         if decision.verdict == "ask":

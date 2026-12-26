@@ -6,9 +6,11 @@ screen with the exact arguments, and only the Approve button (or y in the termin
 
 from __future__ import annotations
 
+from collections.abc import Collection
 from dataclasses import dataclass, field
 from typing import Any, Literal
 
+from quielq_agent.platform import addresses
 from quielq_agent.servers import command_policy
 
 KEYS = {"permission", "timeout_s", "question", "guard"}
@@ -29,6 +31,7 @@ class ChatPolicy:
     config: dict
     critical: int = 0
     services: dict[str, str] = field(default_factory=dict)  # service name to the approved command
+    opened: set[str] = field(default_factory=set)  # addresses approved in this chat
 
     def __post_init__(self):
         for name, rule in self.config["tools"].items():
@@ -45,12 +48,19 @@ class ChatPolicy:
     def locked(self) -> bool:
         return self.critical >= self.config["containment"]["after_critical"]
 
-    def decide(self, tool: str, args: dict[str, Any], hints: dict[str, Any] | None) -> Decision:
+    def decide(self, tool: str, args: dict[str, Any], hints: dict[str, Any] | None,
+               known: Collection[str] = ()) -> Decision:  # fmt: skip
+        """``known`` is the addresses that came from the person or a search (platform/addresses.py)."""
         rule = self.rule(tool)
         if rule.get("permission") == "disabled":
             return Decision("refuse", reason="this tool is switched off")
         if self.locked and tool in self.config["containment"]["tools"]:
             return Decision("refuse", reason="Too many dangerous commands, so this is locked until a new chat.")
+        if rule.get("guard") == "address":
+            address = addresses.normal(str(args.get("url") or ""))
+            if address and (address in known or address in self.opened):
+                return Decision("run")
+            return Decision("ask", self._question(tool, rule, args))
         warning = ""
         if guard := rule.get("guard"):
             command = str(args.get("command") or "")
@@ -74,6 +84,8 @@ class ChatPolicy:
     def approved(self, tool: str, args: dict[str, Any]) -> None:
         if self.rule(tool).get("guard") == "service" and args.get("command"):
             self.services[str(args.get("name"))] = str(args["command"])
+        if self.rule(tool).get("guard") == "address" and (address := addresses.normal(str(args.get("url") or ""))):
+            self.opened.add(address)
 
     def _approved_service(self, args: dict) -> bool:
         """Starting again with a command already approved in this chat needs no second yes."""
@@ -85,6 +97,8 @@ class ChatPolicy:
         fields = {k: "" if v is None else v for k, v in args.items()}
         if command := str(fields.get("command", "")):
             fields["command_words"] = command_policy.check(command).words
+        if "url" in fields:
+            fields["site"] = addresses.site(str(fields["url"]))
         try:
             text = str(rule["question"]).format(**fields)
         except (KeyError, IndexError, ValueError):

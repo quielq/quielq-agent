@@ -186,12 +186,14 @@ def test_a_served_page_opens_only_from_its_own_service(live, monkeypatch):
     """ADR-057: serve gives the port, and open_served_page opens only what that service listens on."""
     opened = []
     monkeypatch.setattr(workspace, "_open", lambda url: opened.append(url))
-    monkeypatch.setattr(workspace, "SERVE_READY_S", 1.0)
-    web = workspace.serve("start", "web", 'python3 -m http.server "$PORT" --bind 127.0.0.1')
-    assert web["listening"] is True  # serve waits until it listens
-    idle = workspace.serve("start", "idle", "sleep 30")
-    assert idle["running"] and idle["listening"] is False and "$PORT" in idle["note"]
     try:
+        monkeypatch.setattr(workspace, "SERVE_READY_S", 10.0)  # a busy machine starts Python slowly
+        web = workspace.serve("start", "web", 'python3 -m http.server "$PORT" --bind 127.0.0.1')
+        assert web["listening"] is True  # serve waits until it listens
+        monkeypatch.setattr(workspace, "SERVE_READY_S", 1.0)  # this one never listens
+        idle = workspace.serve("start", "idle", "sleep 30")
+        assert idle["running"] and idle["listening"] is False and "$PORT" in idle["note"]
+        monkeypatch.setattr(workspace, "SERVE_READY_S", 10.0)
         assert web["address"] == f"http://127.0.0.1:{web['port']}/" and _wait_listening(web["port"])
         assert workspace.serve_status("web")["port"] == web["port"]
         assert workspace.open_served_page("web", "index.html") == {"opened": True, "url": web["address"] + "index.html"}

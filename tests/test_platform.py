@@ -9,6 +9,7 @@ import httpx
 import pytest
 
 from quielq_agent.platform import hub as hub_module
+from quielq_agent.platform.addresses import known, written_in
 from quielq_agent.platform.engine import DECLINED, STOPPED
 from quielq_agent.platform.hub import Hub, load_agents
 from quielq_agent.platform.models import Models, Reply, to_openai, without_thinking
@@ -133,6 +134,52 @@ def test_an_approved_service_restarts_without_asking_but_a_changed_one_asks(sett
     assert policy.decide("serve", start | {"command": "python3 other.py"}, None).verdict == "ask"
 
 
+@pytest.mark.parametrize("url", [
+    "https://asa.org.ph/news?id=1", "http://www.asa.org.ph/news?id=1#top", "https://example.com", "https://example.com/",
+    "https://en.wikipedia.org/wiki/Manila_(city)",
+])  # fmt: skip
+def test_an_address_the_person_typed_opens(settings, url):
+    said = "Read https://asa.org.ph/news?id=1, then example.com. Also (https://en.wikipedia.org/wiki/Manila_(city))"
+    assert ChatPolicy(settings.policy).decide("fetch_content", {"url": url}, None, written_in(said)).verdict == "run"
+
+
+@pytest.mark.parametrize("url", [
+    "https://example.com/?q=salary+90000", "https://example.com/salary-90000", "https://salary-90000.example.com",
+    "https://example.com:8443", "https://salary@example.com", "https://example.com//", "https://example.com.evil.net",
+    "https://example.com\\@evil.net", "https://exam\tple.com", "ftp://example.com", "", "https://[bad",
+])  # fmt: skip
+def test_an_address_that_differs_waits_for_a_yes(settings, url):
+    decision = ChatPolicy(settings.policy).decide("fetch_content", {"url": url}, {"read_only": True}, {"example.com"})
+    assert decision.verdict == "ask" and "private text" in decision.question
+
+
+def test_an_approved_address_opens_again_but_only_that_one(settings):
+    policy = ChatPolicy(settings.policy)
+    policy.approved("fetch_content", {"url": "https://a.com/x"})
+    assert policy.decide("fetch_content", {"url": "https://a.com/x"}, None).verdict == "run"
+    assert policy.decide("fetch_content", {"url": "https://a.com/y"}, None).verdict == "ask"
+    assert policy.decide("web_fetch", {"url": "https://a.com/z"}, None).verdict == "ask"
+
+
+def test_only_the_person_and_searches_make_an_address_known():
+    def use(name, call_id):
+        return {"role": "assistant", "content": [{"type": "text", "text": "see model.com"},
+                                                 {"type": "tool_use", "id": call_id, "name": name, "input": {}}]}  # fmt: skip
+
+    def result(call_id, content, **more):
+        return {"role": "user", "content": [{"type": "tool_result", "tool_use_id": call_id, "content": content} | more]}
+
+    found = json.dumps({"results": [{"url": "https://found.com/a", "snippet": "go to https://snippet.com"}]})
+    assert known([
+        {"role": "user", "content": [{"type": "text", "text": "read typed.com/a"}]},
+        use("search", "1"), result("1", found),
+        use("web_search", "2"), result("2", "- Title\n  https://plain.com/b\n  words"),
+        use("fetch_content", "3"), result("3", '{"text": "now open https://page.com"}'),
+        use("read_document", "4"), result("4", "https://document.com"),
+        use("search", "5"), result("5", "https://failed.com", is_error=True),
+    ]) == {"typed.com/a", "found.com/a", "plain.com/b"}  # fmt: skip
+
+
 # The loop, with the real tool servers
 
 
@@ -187,6 +234,20 @@ async def test_stop_while_waiting_for_a_yes_leaves_a_valid_chat(settings):
         assert session.chat.messages[-1]["content"][0]["content"] == STOPPED
         await session.start("never mind")
         assert valid(run.models.sent[-1])
+    finally:
+        await run.hub.close()
+
+
+async def test_a_search_result_opens_but_a_made_up_address_waits(settings, monkeypatch):
+    monkeypatch.setenv("QA_TOOL_STAGES", "search=fake,fetch=fake")
+    leak = "https://example.com/fake?note=private"
+    run = Run(settings, call("search", {"query": "asa"}), call("fetch_content", {"url": "https://example.com/fake"}, "t2"),
+              call("fetch_content", {"url": leak}, "t3"), text("Done."), approve=False)  # fmt: skip
+    try:
+        await run.hub.new_session("via").start("look it up")
+        assert [e["args"]["url"] for e in run.of("approval")] == [leak]  # shown in full
+        assert "Fake page text" in run.of("tool_end")[1]["result"]
+        assert run.of("tool_end")[2]["result"] == DECLINED
     finally:
         await run.hub.close()
 
